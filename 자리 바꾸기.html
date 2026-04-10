@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>자리 배치 프로그램</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Black+Han+Sans&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1621;
+    --surface: #1a2232;
+    --surface2: #212d42;
+    --border: #2e3d57;
+    --accent: #4f8ef7;
+    --accent2: #38d9a9;
+    --accent3: #ffa94d;
+    --text: #e8edf5;
+    --text-muted: #7a8ba8;
+    --desk-bg: #1e2d45;
+    --desk-border: #3a5278;
+    --desk-filled: #1e3a5f;
+    --desk-filled-border: #4f8ef7;
+    --pair-gap: 6px;
+    --aisle: 20px;
+    --shadow: 0 4px 20px rgba(0,0,0,0.4);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── 비밀 관리자 모드 CSS ── */
+  .admin-only { display: none !important; }
+  body.admin-mode .admin-only { display: block !important; }
+  
+  body.admin-mode .admin-flex-col { 
+    display: flex !important; 
+    flex-direction: column; 
+    gap: 16px; 
+  }
+
+  /* ── Header ── */
+  header {
+    background: linear-gradient(90deg, #12213a 0%, #1a2d50 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  header .logo {
+    font-family: 'Black Han Sans', sans-serif;
+    font-size: 22px;
+    color: var(--accent);
+    letter-spacing: 1px;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.1s;
+  }
+  header .logo:active { transform: scale(0.95); }
+  header .logo span { color: var(--accent2); }
+  header .subtitle {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  header .spacer { flex: 1; }
+  .hint-badge {
+    font-size: 12px;
+    color: #ffd43b;
+    background: rgba(255, 212, 59, 0.1);
+    border: 1px solid rgba(255, 212, 59, 0.3);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-weight: 500;
+  }
+
+  /* ── Layout ── */
+  .app {
+    display: flex;
+    flex: 1;
+    gap: 0;
+    overflow: hidden;
+    height: calc(100vh - 61px);
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 260px;
+    min-width: 260px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 20px 16px;
+    gap: 16px;
+    overflow-y: auto;
+  }
+  
+  .setup-section {
+    display: none;
+    flex: 1;
+  }
+  
+  .sidebar-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--accent3);
+    text-transform: uppercase;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .student-count {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .student-count label {
+    font-size: 13px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .student-count input[type=number] {
+    width: 70px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 6px 10px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .student-count input[type=number]:focus { border-color: var(--accent); }
+
+  textarea {
+    flex: 1;
+    min-height: 120px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.8;
+    padding: 12px;
+    resize: none;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--text-muted); }
+
+  .name-stats {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: right;
+    margin-top: -10px;
+  }
+
+  /* Preset Block */
+  .preset-block {
+    background: rgba(255,169,77,0.06);
+    border: 1px solid rgba(255,169,77,0.2);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .preset-block p {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  /* Buttons */
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 16px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.18s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    transition: opacity 0.18s;
+  }
+  .btn:active::after { opacity: 0.1; }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #4f8ef7 0%, #2563eb 100%);
+    color: #fff;
+    box-shadow: 0 2px 12px rgba(79,142,247,0.35);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 18px rgba(79,142,247,0.45); }
+
+  .btn-success {
+    background: linear-gradient(135deg, #38d9a9 0%, #0ca678 100%);
+    color: #fff;
+    box-shadow: 0 2px 12px rgba(56,217,169,0.3);
+  }
+  .btn-success:hover { transform: translateY(-1px); }
+  .btn-success.large { padding: 16px; font-size: 15px; } 
+
+  .btn-warn {
+    background: linear-gradient(135deg, #ffa94d 0%, #e67700 100%);
+    color: #fff;
+    box-shadow: 0 2px 12px rgba(255,169,77,0.3);
+  }
+  .btn-warn:hover { transform: translateY(-1px); }
+
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--text); }
+
+  .btn-sm { padding: 7px 12px; font-size: 12px; border-radius: 7px; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+
+  /* ── Main ── */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .toolbar {
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .toolbar .classroom-label {
+    font-size: 13px;
+    color: var(--text-muted);
+    flex: 1;
+  }
+  .classroom-label strong { color: var(--text); }
+
+  /* Classroom */
+  .classroom-wrap {
+    flex: 1;
+    overflow: auto;
+    padding: 30px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  /* Board */
+  .board {
+    width: 100%;
+    max-width: 700px;
+    background: linear-gradient(180deg, #1d3461 0%, #1a2d50 100%);
+    border: 2px solid #2e4a7a;
+    border-radius: 12px 12px 4px 4px;
+    text-align: center;
+    padding: 14px 0;
+    font-size: 13px;
+    color: #7badd4;
+    letter-spacing: 3px;
+    font-weight: 700;
+    margin-bottom: 28px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.3);
+    position: relative;
+  }
+  .board::after {
+    content: '';
+    position: absolute;
+    bottom: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 60px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+  }
+
+  /* Seating grid */
+  .seating-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 700px;
+  }
+
+  .row-wrap {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+  }
+  .row-number {
+    width: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: var(--text-muted);
+    font-weight: 700;
+    letter-spacing: 1px;
+    flex-shrink: 0;
+  }
+
+  .row {
+    display: flex;
+    gap: var(--aisle);
+    flex: 1;
+    justify-content: center;
+  }
+
+  .pair {
+    display: flex;
+    gap: var(--pair-gap);
+    position: relative;
+  }
+  .pair::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 2px;
+    height: 60%;
+    background: var(--border);
+    border-radius: 1px;
+  }
+
+  /* Desk Styles */
+  .desk {
+    width: 100px;
+    min-height: 70px;
+    background: var(--desk-bg);
+    border: 1.5px solid var(--desk-border);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 6px;
+    transition: all 0.2s cubic-bezier(0.34,1.56,0.64,1);
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+    cursor: pointer;
+  }
+  .desk.filled {
+    background: var(--desk-filled);
+    border-color: var(--desk-filled-border);
+    box-shadow: 0 0 0 1px rgba(79,142,247,0.15), 0 2px 10px rgba(0,0,0,0.2);
+  }
+  
+  .desk:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+    border-color: #7aaeff;
+    z-index: 2;
+  }
+  
+  .desk.empty {
+    opacity: 0.4;
+    border-style: dashed;
+  }
+  
+  .desk.selected {
+    border-color: var(--accent3) !important;
+    background: rgba(255, 169, 77, 0.15);
+    box-shadow: 0 0 0 2px var(--accent3), 0 4px 20px rgba(255, 169, 77, 0.4) !important;
+    transform: translateY(-4px) scale(1.05);
+    z-index: 10;
+  }
+
+  .desk.pinned {
+    border-color: var(--accent2) !important;
+    box-shadow: inset 0 0 0 1px var(--accent2), 0 2px 10px rgba(0,0,0,0.2);
+  }
+  .desk.pinned::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(56, 217, 169, 0.03) 10px, rgba(56, 217, 169, 0.03) 20px);
+    pointer-events: none;
+  }
+
+  .desk-pin {
+    position: absolute;
+    top: 4px;
+    left: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    opacity: 0.15;
+    transition: opacity 0.2s;
+    z-index: 5;
+    display: block;
+  }
+  .desk:hover .desk-pin { opacity: 0.8; }
+  .desk.pinned .desk-pin {
+    opacity: 1;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+  }
+
+  .desk.shuffle-anim {
+    animation: deskPop 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes deskPop {
+    0% { transform: scale(0.85); opacity: 0.3; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .desk-seat-num {
+    position: absolute;
+    top: 5px;
+    right: 7px;
+    font-size: 9px;
+    color: var(--text-muted);
+    font-weight: 700;
+  }
+  .desk-icon { font-size: 18px; line-height: 1; }
+  .desk-name {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+    text-align: center;
+    word-break: break-all;
+    line-height: 1.3;
+  }
+  .desk.empty .desk-name { color: var(--text-muted); font-size: 10px; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 30px;
+    padding: 10px 22px;
+    font-size: 13px;
+    color: var(--text);
+    box-shadow: var(--shadow);
+    transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    pointer-events: none;
+    z-index: 100;
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.green { border-color: var(--accent2); color: var(--accent2); }
+  .toast.orange { border-color: var(--accent3); color: var(--accent3); }
+  .toast.blue { border-color: var(--accent); color: var(--accent); }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 20px;
+  }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* Empty state */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    height: 100%;
+    color: var(--text-muted);
+    text-align: center;
+  }
+  .empty-state .big-icon { font-size: 52px; opacity: 0.4; }
+  .empty-state p { font-size: 13px; line-height: 1.7; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo" id="secretLogo" title="3번 클릭하면 명단 세팅 메뉴가 열립니다.">자리<span>배치</span></div>
+    <div class="subtitle">중학교 교실 자리 배치 프로그램</div>
+  </div>
+  <div class="spacer"></div>
+  <div class="hint-badge">💡 학생을 차례로 클릭해 자리를 교체하고, 📌 아이콘으로 고정하세요.</div>
+</header>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="setup-section admin-flex-col admin-only">
+      <div class="sidebar-title">🔒 명단 및 비밀배치 세팅</div>
+
+      <div class="student-count">
+        <label>총 학생 수</label>
+        <input type="number" id="studentCount" min="1" max="60" value="30" />
+      </div>
+
+      <textarea id="nameInput" placeholder="학생 이름을 한 줄에 한 명씩 입력하세요.&#10;&#10;예)&#10;김민준&#10;이서연&#10;..."></textarea>
+      <div class="name-stats" id="nameStats">입력된 이름: 0명</div>
+
+      <button class="btn btn-ghost btn-sm" id="loadSampleBtn">📄 기본 명단 불러오기</button>
+      <button class="btn btn-primary" id="applyNamesBtn">✅ 명단 적용하기</button>
+
+      <hr class="divider">
+      
+      <div class="preset-block">
+        <div class="sidebar-title" style="padding-bottom: 4px; border: none; color: var(--accent3);">🎭 연기용 비밀 배치</div>
+        <p>현재 자리를 교사용 비밀 배치로 저장합니다. 밖에서 <strong>Ctrl + 자리 섞기</strong>를 누르면 무작위로 섞이는 척하면서 이 배치로 쏙 바뀝니다.</p>
+        <button class="btn btn-warn btn-sm" id="savePresetBtn">💾 현재 배치를 비밀 배치로 저장</button>
+        <button class="btn btn-ghost btn-sm" id="clearPresetBtn" style="margin-top: 4px;">🗑 비밀 배치 삭제</button>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; justify-content: center; flex: 1; padding-bottom: 20px;">
+      <button class="btn btn-success large" id="shuffleBtn">🔀 자리 섞기 (고정석 제외)</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="toolbar">
+      <div class="classroom-label" id="classroomLabel">
+        명단을 적용해주세요.
+      </div>
+      <button class="btn btn-ghost btn-sm admin-only" id="resetBtn">🔄 전체 초기화</button>
+    </div>
+
+    <div class="classroom-wrap" id="classroomWrap">
+      <div class="empty-state" id="emptyState">
+        <div class="big-icon">🏫</div>
+        <p>왼쪽 위 로고를 3번 클릭하여 명단을 세팅해주세요.</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const PAIRS_PER_ROW = 3; 
+const SEATS_PER_ROW = PAIRS_PER_ROW * 2;
+
+// ── 핵심 상태 관리 ──
+let currentSeating = [];     
+let pinnedSeats = new Set(); 
+let presetSeating = null;    // 비밀(사전) 배치 데이터
+let totalSeats = 30;
+let selectedSeatIdx = null;  
+
+// ── 비밀 관리자 모드 토글 (로고 3번 클릭) ──
+let logoClickCount = 0;
+let clickTimer;
+document.getElementById('secretLogo').addEventListener('click', () => {
+  logoClickCount++;
+  clearTimeout(clickTimer);
+  
+  if (logoClickCount >= 3) {
+    document.body.classList.toggle('admin-mode');
+    const isModeOn = document.body.classList.contains('admin-mode');
+    
+    if (isModeOn) {
+      showToast('🔓 교사용 세팅 메뉴 활성화', 'orange');
+    } else {
+      showToast('🔒 일반 모드 전환 (세팅 메뉴 숨김)', '');
+    }
+    logoClickCount = 0;
+  } else {
+    clickTimer = setTimeout(() => { logoClickCount = 0; }, 1000);
+  }
+});
+
+// ── 로컬 스토리지 (자동 저장/불러오기) ──
+window.addEventListener('DOMContentLoaded', () => {
+  const savedNames = localStorage.getItem('seats_names');
+  const savedCount = localStorage.getItem('seats_count');
+  const savedSeating = localStorage.getItem('seats_current');
+  const savedPins = localStorage.getItem('seats_pinned');
+  const savedPreset = localStorage.getItem('seats_preset'); // 비밀배치 불러오기
+
+  if (savedNames) {
+    document.getElementById('nameInput').value = savedNames;
+    updateNameStats();
+  }
+  if (savedCount) {
+    document.getElementById('studentCount').value = savedCount;
+    totalSeats = parseInt(savedCount);
+  }
+  if (savedPreset) {
+    presetSeating = JSON.parse(savedPreset);
+  }
+  
+  if (savedSeating) {
+    currentSeating = JSON.parse(savedSeating);
+    if (savedPins) {
+      pinnedSeats = new Set(JSON.parse(savedPins));
+    }
+    renderClassroom(false);
+  } else if (savedNames && savedNames.trim().length > 0) {
+    applyNames(true); 
+  }
+});
+
+function saveStateToLocal() {
+  localStorage.setItem('seats_names', document.getElementById('nameInput').value);
+  localStorage.setItem('seats_count', document.getElementById('studentCount').value);
+  localStorage.setItem('seats_current', JSON.stringify(currentSeating));
+  localStorage.setItem('seats_pinned', JSON.stringify(Array.from(pinnedSeats)));
+  if (presetSeating) {
+    localStorage.setItem('seats_preset', JSON.stringify(presetSeating));
+  } else {
+    localStorage.removeItem('seats_preset');
+  }
+}
+
+// ── 유틸 ──
+function showToast(msg, type = '', duration = 2200) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + type;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.className = 'toast', duration);
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ── 이름 통계 및 명단 적용 ──
+document.getElementById('nameInput').addEventListener('input', updateNameStats);
+function updateNameStats() {
+  const names = getNames();
+  document.getElementById('nameStats').textContent = `입력된 이름: ${names.length}명`;
+}
+function getNames() {
+  return document.getElementById('nameInput').value.split('\n').map(s => s.trim()).filter(Boolean);
+}
+
+document.getElementById('loadSampleBtn').addEventListener('click', () => {
+  const sample = ['김민준','이서연','박지호','최유나','정하은','윤도현',
+    '장예린','임준서','한소희','오민재','서지아','권태양','배나은','노현우',
+    '심은채','류진호','문수빈','황민서','전예나','남동현','조아름','신재원',
+    '고윤아','강서준','엄채린','안준혁','변소연','원태민','표지우','성나현'];
+  document.getElementById('nameInput').value = sample.join('\n');
+  document.getElementById('studentCount').value = sample.length;
+  updateNameStats();
+  showToast('기본 명단이 불러와졌습니다.', 'blue');
+});
+
+document.getElementById('applyNamesBtn').addEventListener('click', () => applyNames(false));
+
+function applyNames(silent = false) {
+  const names = getNames();
+  const count = parseInt(document.getElementById('studentCount').value) || names.length || 30;
+  totalSeats = count;
+
+  currentSeating = Array(totalSeats).fill('');
+  for (let i = 0; i < Math.min(names.length, totalSeats); i++) {
+    currentSeating[i] = names[i];
+  }
+  
+  pinnedSeats.clear();
+  selectedSeatIdx = null;
+
+  saveStateToLocal();
+  renderClassroom(false);
+  
+  if (!silent) showToast(`✅ 명단이 적용되었습니다!`, 'green');
+}
+
+// ── 비밀 배치 저장/삭제 (관리자 기능) ──
+document.getElementById('savePresetBtn').addEventListener('click', () => {
+  if (currentSeating.length === 0) { showToast('먼저 자리를 배치해주세요.', ''); return; }
+  presetSeating = [...currentSeating];
+  saveStateToLocal();
+  showToast('💾 현재 배치가 비밀 배치로 완벽하게 저장되었습니다.', 'orange');
+});
+
+document.getElementById('clearPresetBtn').addEventListener('click', () => {
+  presetSeating = null;
+  saveStateToLocal();
+  showToast('🗑 저장된 비밀 배치가 삭제되었습니다.', '');
+});
+
+document.getElementById('shuffleBtn').addEventListener('click', (e) => {
+  if (currentSeating.length === 0) { showToast('먼저 명단을 적용해주세요.', ''); return; }
+
+  if ((e.ctrlKey || e.metaKey) && presetSeating) {
+    // 1. 학생들 모르게 비밀 배치로 덮어씌움
+    currentSeating = [...presetSeating];
+    selectedSeatIdx = null; 
+    saveStateToLocal();
+    
+    // 2. 애니메이션을 주어 마치 랜덤으로 섞인 것처럼 연기함
+    renderClassroom(true);
+    
+    // 3. 학생들을 속이기 위해 정상적인 섞기 토스트 메시지를 그대로 출력
+    showToast('🔀 자리가 무작위로 섞였습니다!', 'blue');
+    return; // 일반 섞기 로직을 타지 않고 여기서 종료
+  }
+
+  // --- 아래는 정상적인(진짜 랜덤) 섞기 로직 ---
+  const unpinnedItems = [];
+  const unpinnedIndices = [];
+
+  for (let i = 0; i < currentSeating.length; i++) {
+    if (!pinnedSeats.has(i)) {
+      unpinnedItems.push(currentSeating[i]);
+      unpinnedIndices.push(i);
+    }
+  }
+
+  const shuffledItems = shuffle(unpinnedItems);
+
+  for (let i = 0; i < unpinnedIndices.length; i++) {
+    currentSeating[unpinnedIndices[i]] = shuffledItems[i];
+  }
+
+  selectedSeatIdx = null; 
+  saveStateToLocal();
+  renderClassroom(true);
+  
+  if(pinnedSeats.size > 0) {
+    showToast(`🔀 고정석 ${pinnedSeats.size}자리를 제외하고 무작위 섞기 완료!`, 'blue');
+  } else {
+    showToast('🔀 자리가 무작위로 섞였습니다!', 'blue');
+  }
+});
+
+// ── 클릭 이벤트 위임 (자리 교체 및 핀 고정) ──
+document.getElementById('classroomWrap').addEventListener('click', (e) => {
+  if (currentSeating.length === 0) return;
+
+  const pinBtn = e.target.closest('.desk-pin');
+  if (pinBtn) {
+    e.stopPropagation(); 
+    const idx = parseInt(pinBtn.dataset.idx);
+    
+    if (pinnedSeats.has(idx)) {
+      pinnedSeats.delete(idx);
+      showToast('고정이 해제되었습니다.', '');
+    } else {
+      pinnedSeats.add(idx);
+      showToast('📌 자리가 고정되었습니다. 섞어도 이동하지 않습니다.', 'green');
+    }
+    if(selectedSeatIdx === idx) selectedSeatIdx = null;
+    
+    saveStateToLocal();
+    renderClassroom(false);
+    return;
+  }
+
+  const desk = e.target.closest('.desk');
+  if (desk && !desk.hasAttribute('data-hidden')) {
+    const idx = parseInt(desk.dataset.idx);
+
+    if (selectedSeatIdx === null) {
+      selectedSeatIdx = idx;
+      renderClassroom(false);
+    } else if (selectedSeatIdx === idx) {
+      selectedSeatIdx = null;
+      renderClassroom(false);
+    } else {
+      const temp = currentSeating[selectedSeatIdx];
+      currentSeating[selectedSeatIdx] = currentSeating[idx];
+      currentSeating[idx] = temp;
+      
+      selectedSeatIdx = null; 
+      saveStateToLocal();
+      renderClassroom(true);
+      showToast('🔄 두 자리가 교체되었습니다.', 'orange');
+    }
+  }
+});
+
+// ── 초기화 ──
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if(!confirm('모든 명단, 배치, 비밀 설정이 삭제됩니다. 초기화하시겠습니까?')) return;
+  
+  currentSeating = [];
+  pinnedSeats.clear();
+  presetSeating = null;
+  selectedSeatIdx = null;
+  document.getElementById('nameInput').value = '';
+  
+  localStorage.clear(); // 모든 저장 데이터 날림
+  
+  updateNameStats();
+  renderEmpty();
+  showToast('전체 초기화되었습니다.', '');
+});
+
+// ── 렌더링 함수들 ──
+function renderEmpty() {
+  const wrap = document.getElementById('classroomWrap');
+  wrap.innerHTML = `
+    <div class="empty-state" id="emptyState">
+      <div class="big-icon">🏫</div>
+      <p>명단이 없습니다.<br>왼쪽 위 로고를 3번 클릭하여 명단을 세팅해주세요.</p>
+    </div>`;
+  document.getElementById('classroomLabel').innerHTML = '명단을 세팅 후 적용해주세요.';
+}
+
+function renderClassroom(animate) {
+  const wrap = document.getElementById('classroomWrap');
+  if (currentSeating.length === 0) return renderEmpty();
+
+  const seats = currentSeating;
+  const rows = Math.ceil(seats.length / SEATS_PER_ROW);
+
+  const filled = seats.filter(Boolean).length;
+  
+  document.getElementById('classroomLabel').innerHTML =
+    `총 <strong>${seats.length}자리</strong> · 학생 <strong>${filled}명</strong> · ${rows}줄 × 3짝 (고정: ${pinnedSeats.size}석)`;
+
+  let html = `<div class="board">칠판 / 교탁</div>`;
+  html += `<div class="seating-grid" id="seatingGrid">`;
+
+  for (let r = 0; r < rows; r++) {
+    html += `<div class="row-wrap">`;
+    html += `<div class="row-number">${r + 1}열</div>`;
+    html += `<div class="row">`;
+
+    for (let p = 0; p < PAIRS_PER_ROW; p++) {
+      html += `<div class="pair">`;
+      for (let d = 0; d < 2; d++) {
+        const seatIdx = r * SEATS_PER_ROW + p * 2 + d;
+        const name = seatIdx < seats.length ? seats[seatIdx] : null;
+        const seatNum = seatIdx + 1;
+
+        if (name === null) {
+          html += `<div class="desk" data-hidden="true" style="visibility:hidden;"></div>`;
+        } else {
+          const isPinned = pinnedSeats.has(seatIdx);
+          const isSelected = selectedSeatIdx === seatIdx;
+          const isEmptySeat = name === '';
+          
+          let classNames = `desk ${isEmptySeat ? 'empty' : 'filled'}`;
+          if (animate) classNames += ' shuffle-anim';
+          if (isPinned) classNames += ' pinned';
+          if (isSelected) classNames += ' selected';
+
+          const pinIcon = isPinned ? '📌' : '📍';
+          const personIcon = isEmptySeat ? '💺' : getEmoji(name);
+          const displayName = isEmptySeat ? '빈 자리' : name;
+          const delay = animate ? `style="animation-delay:${seatIdx * 0.02}s"` : '';
+
+          html += `
+            <div class="${classNames}" data-idx="${seatIdx}" ${delay}>
+              <span class="desk-pin" data-idx="${seatIdx}" title="이 자리 고정하기">${pinIcon}</span>
+              <span class="desk-seat-num">${seatNum}</span>
+              <span class="desk-icon">${personIcon}</span>
+              <span class="desk-name">${displayName}</span>
+            </div>`;
+        }
+      }
+      html += `</div>`;
+    }
+    html += `</div></div>`;
+  }
+
+  html += `</div>`;
+  
+  html += `<div class="legend">
+    <span><div class="legend-dot" style="background:var(--accent)"></div> 학생 자리</span>
+    <span><div class="legend-dot" style="background:var(--accent2)"></div> 고정석(📌)</span>
+    <span><div class="legend-dot" style="background:var(--accent3)"></div> 선택됨</span>
+  </div>`;
+
+  wrap.innerHTML = html;
+}
+
+const emojiPool = ['😊','😄','😎','🤩','😁','🌟','🎯','🎨','🎸','⚽','🏀','🎮','📚','🌈','🦊','🐧','🌺','🍀','🎵','🚀'];
+const emojiMap = {};
+let emojiIdx = 0;
+function getEmoji(name) {
+  if (!emojiMap[name]) {
+    emojiMap[name] = emojiPool[emojiIdx % emojiPool.length];
+    emojiIdx++;
+  }
+  return emojiMap[name];
+}
+
+document.getElementById('studentCount').addEventListener('change', () => {
+  if (currentSeating.length > 0) applyNames();
+});
+</script>
+</body>
+</html>
